@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model corporate_orders {
+  id                String   @id
+  quote_id          String   @unique
+  company_name      String
+  contact_name      String
+  contact_phone     String
+  event_date        DateTime
+  headcount         Int
+  budget_per_person Decimal
+  preferences       String
+  delivery_type     String
+  suggested_package String
+  status            String   @default("pending")
+  order_id          String?  @unique
+  notes             String?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+}
+
+model coupon_usages {
+  id              String   @id
+  coupon_id       String
+  member_id       String?
+  order_id        String?
+  discount_amount Decimal
+  created_at      DateTime @default(now())
+  coupons         coupons  @relation(fields: [coupon_id], references: [id])
+}
+
+model coupons {
+  id                   String           @id
+  code                 String           @unique
+  name                 String
+  type                 String           @default("coupon")
+  discountType         String           @default("fixed")
+  discount_value       Decimal          @default(0)
+  min_order_amount     Decimal          @default(0)
+  max_discount         Decimal?
+  total_count          Int              @default(100)
+  used_count           Int              @default(0)
+  per_user_limit       Int              @default(1)
+  valid_from           DateTime?
+  valid_until          DateTime?
+  value                Decimal          @default(0)
+  min_amount           Decimal          @default(0)
+  applicableTypes      String           @default("[\"all\"]")
+  applicableProducts   String           @default("[]")
+  applicableCategories String           @default("[]")
+  applicableLevels     String           @default("[]")
+  is_active            Boolean          @default(true)
+  denominations        String?
+  bonus_rules          String?
+  status               String           @default("active")
+  notes                String?
+  created_at           DateTime         @default(now())
+  updated_at           DateTime @updatedAt
+  coupon_usages        coupon_usages[]
+  member_coupons       member_coupons[]
+
+  @@index([status])
+  @@index([code])
+}
+
+model daily_reports {
+  id               String   @id
+  report_date      DateTime @unique
+  total_orders     Int      @default(0)
+  total_revenue    Decimal  @default(0)
+  total_cost       Decimal  @default(0)
+  gross_profit     Decimal  @default(0)
+  top_products     Json?
+  member_new_count Int      @default(0)
+  peak_hour        Json?
+  notes            String?
+  created_at       DateTime @default(now())
+}
+
+model inventory {
+  id              String           @id
+  name            String
+  category        String?
+  unit            String
+  current_stock   Decimal          @default(0)
+  min_stock       Decimal          @default(0)
+  cost_price      Decimal?
+  supplier        String?
+  last_restock_at DateTime?
+  updated_at      DateTime @updatedAt
+  inventory_logs  inventory_logs[]
+  product_bom     product_bom[]
+
+  @@index([current_stock])
+  @@index([category])
+}
+
+model inventory_logs {
+  id           String    @id
+  inventory_id String
+  type         String
+  quantity     Decimal
+  before_stock Decimal
+  after_stock  Decimal
+  order_id     String?
+  notes        String?
+  created_at   DateTime  @default(now())
+  orders       orders?   @relation(fields: [order_id], references: [id])
+  inventory    inventory @relation(fields: [inventory_id], references: [id])
+
+  @@index([created_at])
+  @@index([inventory_id])
+}
+
+model member_coupons {
+  id            String    @id
+  coupon_id     String
+  member_id     String
+  status        String    @default("unused")
+  used_at       DateTime?
+  used_order_id String?
+  received_at   DateTime  @default(now())
+  coupons       coupons   @relation(fields: [coupon_id], references: [id])
+
+  @@unique([coupon_id, member_id])
+}
+
+model members {
+  id           String         @id
+  openid       String?        @unique
+  phone        String?        @unique
+  name         String?
+  avatar_url   String?
+  level        String         @default("bronze")
+  balance      Decimal        @default(0)
+  points       Int            @default(0)
+  birthday     DateTime?
+  tags         String
+  created_at   DateTime       @default(now())
+  updated_at   DateTime @updatedAt
+  orders       orders[]
+  transactions transactions[]
+}
+
+model order_item_addons {
+  id             String         @id
+  order_item_id  String
+  addon_id       String
+  name           String
+  price          Decimal
+  product_addons product_addons @relation(fields: [addon_id], references: [id])
+  order_items    order_items    @relation(fields: [order_item_id], references: [id], onDelete: Cascade)
+}
+
+model order_items {
+  id                String              @id
+  order_id          String
+  product_id        String
+  variant_id        String?
+  quantity          Int
+  unit_price        Decimal
+  total_price       Decimal
+  product_name      String?
+  cost_price        Decimal?
+  category          String?
+  order_item_addons order_item_addons[]
+  product_variants  product_variants?   @relation(fields: [variant_id], references: [id])
+  products          products            @relation(fields: [product_id], references: [id])
+  orders            orders              @relation(fields: [order_id], references: [id], onDelete: Cascade)
+}
+
+model orders {
+  id              String           @id
+  order_no        String           @unique
+  member_id       String?
+  type            String           @default("retail")
+  status          String           @default("pending")
+  total_amount    Decimal
+  discount_amount Decimal          @default(0)
+  actual_amount   Decimal
+  payment_method  String?
+  payment_status  String           @default("unpaid")
+  notes           String?
+  pickup_time     DateTime?
+  cost_amount     Decimal          @default(0)
+  created_at      DateTime         @default(now())
+  updated_at      DateTime @updatedAt
+  inventory_logs  inventory_logs[]
+  order_items     order_items[]
+  members         members?         @relation(fields: [member_id], references: [id])
+  payments        payments?
+  transactions    transactions[]
+
+  @@index([created_at])
+  @@index([status])
+  @@index([member_id])
+  @@index([order_no])
+}
+
+model payments {
+  id             String    @id
+  order_id       String    @unique
+  method         String
+  amount         Decimal
+  status         String    @default("pending")
+  transaction_no String?
+  paid_at        DateTime?
+  created_at     DateTime  @default(now())
+  orders         orders    @relation(fields: [order_id], references: [id])
+}
+
+model product_addons {
+  id                String              @id
+  product_id        String
+  name              String
+  price             Decimal             @default(0)
+  cost_price        Decimal?
+  order_item_addons order_item_addons[]
+  products          products            @relation(fields: [product_id], references: [id], onDelete: Cascade)
+}
+
+model product_bom {
+  id           String    @id
+  product_id   String
+  inventory_id String
+  quantity     Decimal
+  unit         String
+  notes        String?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime @updatedAt
+  inventory    inventory @relation(fields: [inventory_id], references: [id], onDelete: Cascade)
+  products     products  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_id, inventory_id])
+}
+
+model product_variants {
+  id             String        @id
+  product_id     String
+  name           String
+  price_modifier Decimal       @default(0)
+  is_default     Boolean       @default(false)
+  order_items    order_items[]
+  products       products      @relation(fields: [product_id], references: [id], onDelete: Cascade)
+}
+
+model products {
+  id               String             @id
+  name             String
+  name_en          String?
+  category         String
+  subcategory      String?
+  price            Decimal
+  cost_price       Decimal?
+  image_url        String?
+  description      String?
+  is_active        Boolean            @default(true)
+  is_featured      Boolean            @default(false)
+  sort_order       Int                @default(0)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime @updatedAt
+  order_items      order_items[]
+  product_addons   product_addons[]
+  product_bom      product_bom[]
+  product_variants product_variants[]
+
+  @@index([is_active])
+  @@index([category])
+}
+
+model push_records {
+  id          String   @id
+  type        String
+  targetCount Int      @default(0)
+  sentCount   Int      @default(0)
+  channel     String
+  message     String
+  result      String?
+  created_at  DateTime @default(now())
+}
+
+model recharges {
+  id             String   @id
+  member_id      String
+  amount         Decimal
+  bonus_amount   Decimal  @default(0)
+  payment_method String   @default("wechat")
+  transaction_no String?
+  status         String   @default("completed")
+  created_at     DateTime @default(now())
+}
+
+model recipes {
+  id            String   @id
+  name          String
+  category      String
+  base_type     String?
+  cost_price    Decimal
+  selling_price Decimal
+  gross_margin  Decimal?
+  ingredients   Json
+  flavorProfile Json?
+  description   String?
+  image_url     String?
+  is_draft      Boolean  @default(true)
+  tags          String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([is_draft])
+  @@index([category])
+}
+
+model settings {
+  id          String   @id
+  key         String   @unique
+  value       String
+  category    String   @default("shop")
+  description String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
+model transactions {
+  id             String   @id
+  member_id      String
+  type           String
+  amount         Decimal
+  balance_before Decimal
+  balance_after  Decimal
+  order_id       String?
+  notes          String?
+  created_at     DateTime @default(now())
+  orders         orders?  @relation(fields: [order_id], references: [id])
+  members        members  @relation(fields: [member_id], references: [id])
+
+  @@index([member_id])
+}
+
+// =============================================
+// 记账管理 (Finance Records)
+// =============================================
+
+model finance_records {
+  id             String   @id @default(uuid())
+  type           String   // income/expense
+  category       String
+  amount         Decimal
+  source         String   // automa/manual/wechat/alipay/meituan/eleme
+  source_id      String?  @unique @map("source_id")
+  description    String?
+  date           DateTime
+  matched        Boolean  @default(false)
+  matched_order_id String? @map("matched_order_id")
+  created_at     DateTime @default(now()) @map("created_at")
+  updated_at     DateTime @updatedAt @map("updated_at")
+
+  @@map("finance_records")
+}
+

@@ -1,0 +1,6 @@
+{
+  "name": "check",
+  "description": "运行代码库检查（类型+规范+安全）",
+  "prompt": "请运行以下检查命令并分析结果：\n\n```bash\ncd ~/business-os/engine\n~/business-os/scripts/check-codebase.sh all .\n```\n\n分析输出结果，告诉我：\n1. 有哪些问题需要修复\n2. 优先级排序\n3. 具体修复建议\n\n---\n\n{{ clipboard }}",
+  "icon": "checklist"
+}

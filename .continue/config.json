@@ -1,0 +1,66 @@
+{
+  "models": [
+    {
+      "title": "Qwen Coder (本地)",
+      "model": "qwen2.5-coder:7b",
+      "api_base": "http://localhost:11434",
+      "provider": "ollama"
+    },
+    {
+      "title": "Claude 3.5 Sonnet (复杂逻辑)",
+      "model": "claude-3.5-sonnet",
+      "api_base": "https://openrouter.ai/api/v1",
+      "api_key": "env:OPENROUTER_API_KEY",
+      "provider": "openrouter"
+    }
+  ],
+  "model_switching": {
+    "automatic": false,
+    "prompt_for_switch": true
+  },
+  "tab_autocomplete_model": {
+    "title": "Codestral",
+    "model": "codestral:latest",
+    "api_base": "http://localhost:11434",
+    "provider": "ollama"
+  },
+  "allow anonymous telemetry": false,
+  "completion": {
+    "include": true,
+    "exclude": []
+  },
+  "context": {
+    "maximum_context": 128000,
+    "maximum_summary_length": 4000
+  },
+  "custom_commands": [
+    {
+      "name": "spec",
+      "description": "读取技术宪法，确保开发符合 PROJECT_SPEC.md",
+      "prompt": "请读取 ~/business-os/PROJECT_SPEC.md 并遵循其中的规范进行开发。\n\n---\n\n{{ clipboard }}",
+      "icon": "book"
+    },
+    {
+      "name": "test",
+      "description": "针对当前文件运行测试",
+      "prompt": "对当前文件进行全面测试，包括：\n1. 单元测试\n2. 类型检查\n3. 代码规范检查\n\n文件: {{ file }}\n\n---\n\n{{ clipboard }}",
+      "icon": "beaker"
+    },
+    {
+      "name": "review",
+      "description": "代码审查，检查质量",
+      "prompt": "请对当前文件进行代码审查：\n\n1. 逻辑正确性\n2. 安全漏洞\n3. 性能问题\n4. 编码规范\n\n文件: {{ file }}\n\n当前项目规范参考: ~/business-os/PROJECT_SPEC.md",
+      "icon": "search"
+    }
+  ],
+  "맥키istrokes": {
+    "nice_with_chaining": 0.7,
+    "use_other_server": 0.2,
+    "dont_autocomplete": 0.2,
+    "accept_line_withoutcholine": 0.2
+  },
+  "pristine": false,
+  "read": [],
+  "allow": [],
+  "deny": []
+}

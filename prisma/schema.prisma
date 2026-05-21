@@ -1,0 +1,607 @@
+// =============================================
+// 三楼咖啡 (FU TIAN CAFE)
+// Prisma Schema — 数据库模型定义
+// 版本: v1.0.0
+// 日期: 2026-04-19
+// =============================================
+
+generator client {
+provider = "prisma-client-js"
+}
+
+datasource db {
+provider = "sqlite"
+url = env("DATABASE_URL")
+}
+
+// =============================================
+// 会员管理
+// =============================================
+
+model Member {
+id String @id @default(uuid())
+openid String? @unique // 微信小程序 openid
+phone String? @unique // 改为可选，支持先 openid 后绑定手机
+name String?
+avatarUrl String? @map("avatar_url")
+level String @default("bronze") @map("level") // bronze/silver/gold/diamond
+balance Decimal @default(0)
+points Int @default(0)
+birthday DateTime?
+tags String // ['vip', 'employee', 'wholesaler']
+
+orders Order[]
+transactions Transaction[]
+
+createdAt DateTime @default(now()) @map("created_at")
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@map("members")
+}
+
+// 会员等级枚举
+enum MemberLevel {
+bronze
+silver
+gold
+diamond
+}
+
+// 会员标签
+enum MemberTag {
+vip
+employee
+wholesaler
+trial // 试喝用户
+}
+
+// =============================================
+// 产品管理
+// =============================================
+
+model Product {
+id String @id @default(uuid())
+name String
+nameEn String? @map("name_en")
+category String // coffee/light_food/lunch/dessert/tea
+subcategory String? @map("subcategory") // 手冲/特调/意式 等
+price Decimal
+costPrice Decimal? @map("cost_price")
+imageUrl String? @map("image_url")
+description String?
+isActive Boolean @default(true) @map("is_active")
+isFeatured Boolean @default(false) @map("is_featured")
+sortOrder Int @default(0) @map("sort_order")
+
+variants ProductVariant[]
+addons ProductAddon[]
+orderItems OrderItem[]
+bomItems ProductBOM[] // 产品物料清单
+
+createdAt DateTime @default(now()) @map("created_at")
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@index([category])
+ @@index([isActive])
+ @@map("products")
+}
+
+// 产品分类枚举
+enum ProductCategory {
+coffee // 咖啡
+lightFood // 轻食
+lunch // 午餐
+dessert // 甜点
+tea // 茶饮
+beverage // 饮品
+}
+
+// =============================================
+// 产品规格 (如大杯/中杯, 冷/热)
+// =============================================
+
+model ProductVariant {
+id String @id @default(uuid())
+productId String @map("product_id")
+name String // 大杯/中杯/冷/热
+priceModifier Decimal @default(0) @map("price_modifier")
+isDefault Boolean @default(false) @map("is_default")
+
+product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+orderItems OrderItem[]
+
+ @@map("product_variants")
+}
+
+// =============================================
+// 产品加料/附加选项
+// =============================================
+
+model ProductAddon {
+id String @id @default(uuid())
+productId String @map("product_id")
+name String // 燕麦奶/加浓缩/加糖
+price Decimal @default(0)
+costPrice Decimal? @map("cost_price")
+
+product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+orderItemAddons OrderItemAddon[]
+
+ @@map("product_addons")
+}
+
+// =============================================
+// 订单管理
+// =============================================
+
+model Order {
+id String @id @default(uuid())
+orderNo String @unique @map("order_no")
+memberId String? @map("member_id")
+type String @default("retail") // retail/corporate/wholesale
+status String @default("pending") // pending/confirmed/preparing/ready/completed/cancelled
+totalAmount Decimal @map("total_amount")
+discountAmount Decimal @default(0) @map("discount_amount")
+actualAmount Decimal @map("actual_amount")
+paymentMethod String? @map("payment_method") // wechat/alipay/cash/card/member_balance
+paymentStatus String @default("unpaid") @map("payment_status")
+notes String?
+pickupTime DateTime? @map("pickup_time")
+costAmount Decimal @default(0) @map("cost_amount") // 订单成本
+
+member Member? @relation(fields: [memberId], references: [id])
+items OrderItem[]
+payment Payment?
+transactions Transaction[]
+inventoryLogs InventoryLog[]
+
+createdAt DateTime @default(now()) @map("created_at")
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@index([orderNo])
+ @@index([memberId])
+ @@index([status])
+ @@index([createdAt])
+ @@map("orders")
+}
+
+// 订单状态枚举
+enum OrderStatus {
+pending // 待确认
+confirmed // 已确认
+preparing // 制作中
+ready // 待取餐
+completed // 已完成
+cancelled // 已取消
+}
+
+// 订单类型枚举
+enum OrderType {
+retail // 零售
+corporate // 企业订单
+wholesale // 批发
+takeaway // 外卖
+}
+
+// =============================================
+// 订单明细
+// =============================================
+
+model OrderItem {
+id String @id @default(uuid())
+orderId String @map("order_id")
+productId String @map("product_id")
+variantId String? @map("variant_id")
+quantity Int
+unitPrice Decimal @map("unit_price")
+totalPrice Decimal @map("total_price")
+
+order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+product Product @relation(fields: [productId], references: [id])
+variant ProductVariant? @relation(fields: [variantId], references: [id])
+productName String? @map("product_name")
+costPrice Decimal? @map("cost_price")
+category String? @map("category")
+
+addons OrderItemAddon[]
+
+ @@map("order_items")
+}
+
+// =============================================
+// 订单加料明细
+// =============================================
+
+model OrderItemAddon {
+id String @id @default(uuid())
+orderItemId String @map("order_item_id")
+addonId String @map("addon_id")
+name String
+price Decimal
+
+orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+addon ProductAddon @relation(fields: [addonId], references: [id])
+
+ @@map("order_item_addons")
+}
+
+// =============================================
+// 支付记录
+// =============================================
+
+model Payment {
+id String @id @default(uuid())
+orderId String @unique @map("order_id")
+method String // wechat/alipay/cash/card/member_balance
+amount Decimal
+status String @default("pending") // pending/completed/refunded
+transactionNo String? @map("transaction_no")
+paidAt DateTime? @map("paid_at")
+
+order Order @relation(fields: [orderId], references: [id])
+
+createdAt DateTime @default(now()) @map("created_at")
+
+ @@map("payments")
+}
+
+// 支付方式枚举
+enum PaymentMethod {
+wechat // 微信支付
+alipay // 支付宝
+cash // 现金
+card // 银行卡
+memberBalance // 会员余额
+}
+
+// =============================================
+// 库存管理
+// =============================================
+
+model Inventory {
+id String @id @default(uuid())
+name String
+category String? // 咖啡豆/牛奶/糖浆/耗材
+unit String // kg/L/个/箱
+currentStock Decimal @default(0) @map("current_stock")
+minStock Decimal @default(0) @map("min_stock") // 警戒线
+costPrice Decimal? @map("cost_price")
+supplier String?
+lastRestockAt DateTime? @map("last_restock_at")
+
+logs InventoryLog[]
+bomItems ProductBOM[] // 产品物料清单
+
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@index([category])
+ @@index([currentStock])
+ @@map("inventory")
+}
+
+// =============================================
+// 产品物料清单 (BOM)
+// =============================================
+
+model ProductBOM {
+ id String @id @default(uuid())
+ productId String @map("product_id")
+ inventoryId String @map("inventory_id")
+ quantity Decimal // 每份消耗量
+ unit String // g/ml/个
+ notes String? // 备注
+ 
+ product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+ inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+ 
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ 
+ @@unique([productId, inventoryId]) // 同一产品同一原料唯一
+ @@map("product_bom")
+}
+
+// 库存分类
+enum InventoryCategory {
+coffeeBean // 咖啡豆
+milk // 牛奶/奶制品
+syrup // 糖浆
+topping // 配料/小料
+packaging // 包装材料
+equipment // 设备耗材
+other // 其他
+}
+
+// =============================================
+// 库存变动日志
+// =============================================
+
+model InventoryLog {
+id String @id @default(uuid())
+inventoryId String @map("inventory_id")
+type String // purchase/consume/adjust/waste
+quantity Decimal
+beforeStock Decimal @map("before_stock")
+afterStock Decimal @map("after_stock")
+orderId String? @map("order_id") // 关联订单消耗
+notes String?
+
+inventory Inventory @relation(fields: [inventoryId], references: [id])
+orderRef Order? @relation(fields: [orderId], references: [id])
+
+createdAt DateTime @default(now()) @map("created_at")
+
+ @@index([inventoryId])
+ @@index([createdAt])
+ @@map("inventory_logs")
+}
+
+// 库存变动类型
+enum InventoryLogType {
+purchase // 采购入库
+consume // 消耗使用
+adjust // 盘点调整
+waste // 损耗报废
+return // 退货
+}
+
+// =============================================
+// 配方管理 (Opening Method 核心)
+// =============================================
+
+model Recipe {
+id String @id @default(uuid())
+name String
+category String // 咖啡/茶饮/鸡尾酒
+baseType String? @map("base_type") // 冷萃/浓缩/茶基底
+costPrice Decimal @map("cost_price")
+sellingPrice Decimal @map("selling_price")
+grossMargin Decimal? @map("gross_margin")
+ingredients Json // [{inventoryId, quantity, unit}]
+flavorProfile Json? // {sweet: 3, bitter: 2, sour: 4, aroma: 5}
+description String?
+imageUrl String? @map("image_url")
+isDraft Boolean @default(true) @map("is_draft")
+tags String // ['夏日', '清爽', '果香']
+
+createdAt DateTime @default(now()) @map("created_at")
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@index([category])
+ @@index([isDraft])
+ @@map("recipes")
+}
+
+// 配方分类
+enum RecipeCategory {
+coffee // 咖啡
+tea // 茶饮
+cocktail // 鸡尾酒
+smoothie // 冰沙
+other // 其他
+}
+
+// 配方基底类型
+enum RecipeBaseType {
+coldBrew // 冷萃
+espresso // 浓缩
+teaBase // 茶基底
+milkBase // 植物奶
+none // 无咖啡因
+}
+
+// =============================================
+// 会员余额变动记录
+// =============================================
+
+model Transaction {
+id String @id @default(uuid())
+memberId String @map("member_id")
+type String // recharge/consume/refund/adjust
+amount Decimal // 正数入账，负数扣款
+balanceBefore Decimal @map("balance_before")
+balanceAfter Decimal @map("balance_after")
+orderId String? @map("order_id")
+notes String?
+
+member Member @relation(fields: [memberId], references: [id])
+orderRef Order? @relation(fields: [orderId], references: [id])
+
+createdAt DateTime @default(now()) @map("created_at")
+
+ @@index([memberId])
+ @@map("transactions")
+}
+
+// 交易类型
+enum TransactionType {
+recharge // 充值
+consume // 消费
+refund // 退款
+adjust // 手动调整
+gift // 赠送
+reward // 积分奖励
+}
+
+// =============================================
+// 财务报表
+// =============================================
+
+model DailyReport {
+id String @id @default(uuid())
+reportDate DateTime @unique @map("report_date")
+totalOrders Int @default(0) @map("total_orders")
+totalRevenue Decimal @default(0) @map("total_revenue")
+totalCost Decimal @default(0) @map("total_cost")
+grossProfit Decimal @default(0) @map("gross_profit")
+topProducts Json? @map("top_products") // [{productId, name, count, revenue}]
+memberNewCount Int @default(0) @map("member_new_count")
+peakHour Json? @map("peak_hour") // {hour: 14, orders: 25}
+notes String?
+
+createdAt DateTime @default(now()) @map("created_at")
+
+ @@map("daily_reports")
+}
+
+// =============================================
+// 系统配置
+// =============================================
+
+// =============================================
+// 系统配置（支持多分类）
+// =============================================
+
+model Settings {
+id String @id @default(uuid())
+key String @unique
+value String
+category String @default("shop") // shop/payment/printer/staff/wxConfig
+description String?
+
+createdAt DateTime @default(now()) @map("created_at")
+updatedAt DateTime @updatedAt @map("updated_at")
+
+ @@map("settings")
+}
+
+// =============================================
+// 优惠券管理
+// =============================================
+
+// =============================================
+// 优惠券管理
+// =============================================
+
+model Coupon {
+  id String @id @default(uuid())
+  code String @unique
+  name String
+  type String @default("coupon") // coupon/discount/gift/stored (活动类型)
+  discountType String @default("fixed") // fixed=固定金额, percent=百分比
+  discountValue Decimal @default(0) @map("discount_value")
+  minOrderAmount Decimal @default(0) @map("min_order_amount")
+  maxDiscount Decimal? @map("max_discount")
+  totalCount Int @default(100) @map("total_count")
+  usedCount Int @default(0) @map("used_count")
+  perUserLimit Int @default(1) @map("per_user_limit")
+  validFrom DateTime? @map("valid_from")
+  validUntil DateTime? @map("valid_until")
+  // 兼容旧字段
+  value Decimal @default(0)
+  minAmount Decimal @default(0) @map("min_amount")
+  // 扩展字段
+  applicableTypes String @default("[\"all\"]") // 适用订单类型
+  applicableProducts String @default("[]") // 适用商品ID
+  applicableCategories String @default("[]") // 适用品类
+  applicableLevels String @default("[]") // 适用会员等级
+  isActive Boolean @default(true) @map("is_active")
+  denominations String? @map("denominations") // 储值卡面额
+  bonusRules String? @map("bonus_rules") // 储值赠送规则
+  status String @default("active") // active/inactive
+  notes String?
+
+  memberCoupons MemberCoupon[]
+  usages CouponUsage[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([code])
+  @@index([status])
+  @@map("coupons")
+}
+
+// =============================================
+// 会员优惠券（发放记录）
+// =============================================
+
+model MemberCoupon {
+  id String @id @default(uuid())
+  couponId String @map("coupon_id")
+  memberId String @map("member_id")
+  status String @default("unused") // unused/used/expired
+  usedAt DateTime? @map("used_at")
+  usedOrderId String? @map("used_order_id")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  coupon Coupon @relation(fields: [couponId], references: [id])
+
+  @@unique([couponId, memberId])
+  @@map("member_coupons")
+}
+
+// =============================================
+// 储值充值记录
+// =============================================
+
+model Recharge {
+  id String @id @default(uuid())
+  memberId String @map("member_id")
+  amount Decimal
+  bonusAmount Decimal @default(0) @map("bonus_amount")
+  paymentMethod String @default("wechat") @map("payment_method")
+  transactionNo String? @map("transaction_no")
+  status String @default("completed")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("recharges")
+}
+
+model CouponUsage {
+  id String @id @default(uuid())
+  couponId String @map("coupon_id")
+  memberId String? @map("member_id")
+  orderId String? @map("order_id")
+  discountAmount Decimal @map("discount_amount")
+
+  coupon Coupon @relation(fields: [couponId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("coupon_usages")
+}
+
+// =============================================
+// 推送记录
+// =============================================
+
+model PushRecord {
+  id          String   @id @default(uuid())
+  type        String   // winback/upsell/weather/inventory_clear/manual
+  targetCount Int      @default(0)
+  sentCount   Int      @default(0)
+  channel     String   // wechat/feishu/sms
+  message     String
+  result      String?  // JSON: 发送结果详情
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("push_records")
+}
+
+// =============================================
+// 企业/沙龙批量订单
+// =============================================
+
+model CorporateOrder {
+  id              String   @id @default(uuid())
+  quoteId         String   @unique @map("quote_id")
+  companyName     String   @map("company_name")
+  contactName     String   @map("contact_name")
+  contactPhone    String   @map("contact_phone")
+  eventDate       DateTime @map("event_date")
+  headcount       Int      @map("headcount")
+  budgetPerPerson Decimal  @map("budget_per_person")
+  preferences     String   // JSON array string
+  deliveryType    String   @map("delivery_type") // self_pickup / delivery
+  suggestedPackage String  @map("suggested_package") // JSON
+  status          String   @default("pending") @map("status") // pending/confirmed/completed/cancelled
+  orderId         String?  @unique @map("order_id") // 关联正式订单
+  notes           String?  @map("notes")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("corporate_orders")
+}
